@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grabby 抓包小助手</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #1a2332;
+      --border: #2d3a4f;
+      --text: #e7ecf3;
+      --muted: #8899aa;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 40px; }
+    header { text-align: center; margin-bottom: 28px; }
+    header h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; }
+    header p { color: var(--muted); margin-top: 6px; font-size: 0.95rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .steps {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+    .steps span.active { color: var(--primary); font-weight: 600; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 14px;
+    }
+    .badge.ok { background: rgba(34,197,94,.15); color: var(--success); }
+    .badge.no { background: rgba(239,68,68,.15); color: var(--danger); }
+    .badge.run { background: rgba(59,130,246,.15); color: var(--primary); }
+    .badge.warn { background: rgba(245,158,11,.15); color: var(--warning); }
+    .proxy-alert {
+      display: none;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(245,158,11,.35);
+      background: rgba(245,158,11,.08);
+      font-size: 0.88rem;
+      line-height: 1.6;
+    }
+    .proxy-alert.show { display: block; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    button {
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background .15s, opacity .15s;
+    }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover:not(:disabled) { background: #16a34a; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #dc2626; }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover:not(:disabled) { background: rgba(255,255,255,.05); }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 100px 1fr;
+      gap: 10px 14px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    label { font-size: 0.9rem; color: var(--muted); }
+    input[type=text], input[type=number] {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      font-size: 0.9rem;
+    }
+    .check-row input { width: 16px; height: 16px; accent-color: var(--primary); }
+    .toolbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 10px; }
+    .capture-layout {
+      display: flex;
+      gap: 12px;
+      min-height: 360px;
+    }
+    .site-panel {
+      width: 210px;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      overflow-y: auto;
+      max-height: 440px;
+    }
+    .site-panel-h {
+      padding: 10px 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: #152030;
+      z-index: 1;
+    }
+    .site-panel .site-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      border-radius: 0;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 400;
+    }
+    .site-item:hover { background: rgba(255,255,255,.04); }
+    .site-item.active { background: rgba(59,130,246,.12); }
+    .site-item .site-name { font-weight: 600; }
+    .site-item .site-domain {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+      word-break: break-all;
+    }
+    .site-item .site-count {
+      float: right;
+      min-width: 20px;
+      text-align: center;
+      padding: 1px 7px;
+      border-radius: 10px;
+      background: rgba(59,130,246,.18);
+      color: var(--primary);
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+    .capture-main { flex: 1; min-width: 0; }
+    .table-wrap {
+      overflow: auto;
+      max-height: 440px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+    }
+    .capture-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    .capture-table th,
+    .capture-table td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .col-time { width: 52px; }
+    .col-source { width: 64px; }
+    .col-path { width: 32%; }
+    .col-auth { overflow: hidden; }
+    .col-action {
+      width: 52px;
+      position: sticky;
+      right: 0;
+      background: var(--bg);
+      box-shadow: -6px 0 8px rgba(0,0,0,.25);
+      z-index: 1;
+      text-align: center;
+    }
+    .capture-table th.col-action { background: #152030; z-index: 3; }
+    .capture-table tr:hover .col-action { background: #121a24; }
+    th {
+      position: sticky;
+      top: 0;
+      background: #152030;
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      z-index: 1;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,.02); }
+    .path-cell, .domain-cell {
+      font-family: "Cascadia Code", "Consolas", monospace;
+      font-size: 0.8rem;
+      word-break: break-all;
+    }
+    .path-cell {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      word-break: normal;
+    }
+    .path-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .path-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .method-tag {
+      flex-shrink: 0;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(59,130,246,.15);
+      color: var(--primary);
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+    .source-tag {
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+      color: var(--primary);
+    }
+    .auth-item { margin-bottom: 6px; }
+    .auth-item:last-child { margin-bottom: 0; }
+    .auth-label {
+      color: var(--warning);
+      font-weight: 600;
+      font-size: 0.78rem;
+    }
+    .auth-value {
+      font-family: "Cascadia Code", "Consolas", monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+    .btn-copy {
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-copy:hover { background: rgba(255,255,255,.06); }
+    .btn-copy.done { color: var(--success); border-color: var(--success); }
+    .empty-row td {
+      text-align: center;
+      color: var(--muted);
+      padding: 36px 12px;
+      font-style: italic;
+    }
+    .log-box {
+      height: 140px;
+      overflow-y: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: "Cascadia Code", "Consolas", monospace;
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .log-line { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .log-line:last-child { border-bottom: none; }
+    .log-line.error .title { color: var(--danger); }
+    .log-line.info .title { color: var(--success); }
+    .log-line .detail { color: var(--muted); margin-top: 3px; font-size: 0.78rem; }
+    footer {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 20px;
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Grabby 抓包小助手</h1>
+      <p>轻松提取 Token、Cookie 等登录信息</p>
+    </header>
+
+    <div class="card">
+      <h2>第一步 · 安装证书</h2>
+      <div class="steps">
+        <span class="active">① 安装证书</span>
+        <span>→</span>
+        <span>② 开始抓包</span>
+        <span>→</span>
+        <span>③ 打开 App 登录</span>
+        <span>→</span>
+        <span>④ 查看下方抓取结果</span>
+      </div>
+      <div id="caBadge" class="badge no">✗ CA 证书未安装</div>
+      <div class="btn-row">
+        <button id="btnInstall" class="btn-primary">安装证书</button>
+        <button id="btnWizard" class="btn-ghost">手动安装向导</button>
+        <button id="btnOpenCa" class="btn-ghost">打开证书文件</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>第二步 · 抓包控制</h2>
+      <div id="proxyAlert" class="proxy-alert">
+        检测到系统代理仍指向本机，但 Grabby 未在抓包。可能导致无法上网、证书报错等异常。
+        请点击「恢复系统代理」，或重新打开 Grabby 会自动清理。
+      </div>
+      <div id="capBadge" class="badge">● 未抓包</div>
+      <div class="form-grid">
+        <label>代理端口</label>
+        <input type="number" id="port" value="8888" min="1024" max="65535">
+        <label>域名过滤</label>
+        <input type="text" id="hostFilter" placeholder="可选，如 api.example.com">
+        <label>路径过滤</label>
+        <input type="text" id="pathFilter" placeholder="可选，如 /login">
+      </div>
+      <div class="check-row">
+        <input type="checkbox" id="autoProxy" checked>
+        <label for="autoProxy">自动设置系统代理（推荐，适用于微信等 App）</label>
+      </div>
+      <div class="btn-row">
+        <button id="btnStart" class="btn-success">开始抓包</button>
+        <button id="btnStop" class="btn-danger" disabled>停止抓包</button>
+        <button id="btnRestoreProxy" class="btn-ghost">恢复系统代理</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>抓取结果</h2>
+      <div class="toolbar">
+        <button id="btnClearCaptures" class="btn-ghost" style="padding:6px 14px;font-size:0.85rem">清空列表</button>
+      </div>
+      <div class="capture-layout">
+        <div class="site-panel">
+          <div class="site-panel-h">按站点</div>
+          <div id="siteList"></div>
+        </div>
+        <div class="capture-main">
+          <div class="table-wrap">
+            <table class="capture-table">
+              <thead id="captureHead">
+                <tr>
+                  <th class="col-time">时间</th>
+                  <th class="col-source">来源</th>
+                  <th class="col-path">路径</th>
+                  <th class="col-auth">提取信息</th>
+                  <th class="col-action">操作</th>
+                </tr>
+              </thead>
+              <tbody id="captureBody">
+                <tr class="empty-row">
+                  <td colspan="5">暂无抓取记录，图片/JS 等静态请求不会显示</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>运行日志</h2>
+      <div class="toolbar">
+        <button id="btnClearLog" class="btn-ghost" style="padding:6px 14px;font-size:0.85rem">清空</button>
+      </div>
+      <div id="logBox" class="log-box"></div>
+    </div>
+
+    <footer>
+      本工具仅供学习使用，仅限提取本人账号信息，请勿用于非法用途<br>
+      为了避免信息泄露，请在自己信任的电脑中使用本软件
+    </footer>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const logBox = $('logBox');
+    const captureBody = $('captureBody');
+    const captureHead = $('captureHead');
+    const siteList = $('siteList');
+    const captures = [];
+    let selectedSite = '';
+    const caBadge = $('caBadge');
+    const capBadge = $('capBadge');
+    const btnStart = $('btnStart');
+    const btnStop = $('btnStop');
+    const portInput = $('port');
+    const hostInput = $('hostFilter');
+    const pathInput = $('pathFilter');
+    const autoProxy = $('autoProxy');
+    const proxyAlert = $('proxyAlert');
+    function lineKind(line) {
+      return line.kind || line.Kind || 'log';
+    }
+    function lineTitle(line) {
+      return line.title || line.Title || '';
+    }
+    function lineDetail(line) {
+      return line.detail || line.Detail || '';
+    }
+    function lineTime(line) {
+      return line.time || line.Time || '';
+    }
+
+    function setCapturing(on) {
+      btnStart.disabled = on;
+      btnStop.disabled = !on;
+      portInput.disabled = on;
+      hostInput.disabled = on;
+      pathInput.disabled = on;
+      autoProxy.disabled = on;
+      if (on) {
+        capBadge.className = 'badge run';
+        capBadge.textContent = '● 抓包中  127.0.0.1:' + portInput.value;
+      } else {
+        capBadge.className = 'badge';
+        capBadge.textContent = '● 未抓包';
+      }
+    }
+
+    function appendLog(line) {
+      const kind = lineKind(line);
+      if (kind === 'capture') {
+        appendCapture(line);
+        return;
+      }
+      const div = document.createElement('div');
+      div.className = 'log-line ' + kind;
+      const icons = { error: '❌ ', info: 'ℹ️  ', log: '   ' };
+      const time = lineTime(line);
+      div.innerHTML = '<div class="title">' + (icons[kind] || '') + (time ? '[' + esc(time) + '] ' : '') + esc(lineTitle(line)) + '</div>'
+        + (lineDetail(line) ? '<div class="detail">' + esc(lineDetail(line)) + '</div>' : '');
+      logBox.appendChild(div);
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function captureHost(line) {
+      return line.host || line.Host || '未知';
+    }
+
+    function captureSite(line) {
+      if (line.site || line.Site) return line.site || line.Site;
+      return mainDomain(captureHost(line));
+    }
+
+    function mainDomain(host) {
+      const h = String(host).toLowerCase().split(':')[0];
+      const parts = h.split('.');
+      if (parts.length <= 2) return h;
+      const multi = ['com.cn', 'net.cn', 'org.cn', 'gov.cn', 'co.uk', 'com.au', 'co.jp'];
+      const suffix = parts[parts.length - 2] + '.' + parts[parts.length - 1];
+      if (multi.includes(suffix) && parts.length >= 3) {
+        return parts[parts.length - 3] + '.' + suffix;
+      }
+      return suffix;
+    }
+
+    function captureSource(line) {
+      return line.source || line.Source || '';
+    }
+
+    function pathForDisplay(path) {
+      const q = path.indexOf('?');
+      return q >= 0 ? path.slice(0, q) : path;
+    }
+
+    function updateTableHeader() {
+      if (selectedSite) {
+        captureHead.innerHTML = '<tr><th class="col-time">时间</th><th class="col-path">路径</th><th class="col-auth">提取信息</th><th class="col-action">操作</th></tr>';
+      } else {
+        captureHead.innerHTML = '<tr><th class="col-time">时间</th><th class="col-source">来源</th><th class="col-path">路径</th><th class="col-auth">提取信息</th><th class="col-action">操作</th></tr>';
+      }
+    }
+
+    function updateSiteList() {
+      const groups = new Map();
+      captures.forEach(line => {
+        const site = captureSite(line);
+        if (!groups.has(site)) {
+          groups.set(site, { site, source: captureSource(line), count: 0 });
+        }
+        groups.get(site).count++;
+      });
+
+      let html = '<button type="button" class="site-item' + (selectedSite === '' ? ' active' : '') + '" data-site="">'
+        + '<span class="site-count">' + captures.length + '</span><span class="site-name">全部站点</span></button>';
+
+      const sorted = Array.from(groups.values()).sort((a, b) => b.count - a.count);
+      sorted.forEach(g => {
+        const name = g.source || g.site;
+        const active = selectedSite === g.site ? ' active' : '';
+        html += '<button type="button" class="site-item' + active + '" data-site="' + esc(g.site) + '">'
+          + '<span class="site-count">' + g.count + '</span>'
+          + '<span class="site-name">' + esc(name) + '</span>'
+          + '<span class="site-domain">' + esc(g.site) + '</span>'
+          + '</button>';
+      });
+      siteList.innerHTML = html;
+      siteList.querySelectorAll('.site-item').forEach(btn => {
+        btn.onclick = () => selectSite(btn.dataset.site || '');
+      });
+    }
+
+    function selectSite(site) {
+      selectedSite = site;
+      updateSiteList();
+      renderCaptureTable();
+    }
+
+    function buildCaptureRow(line) {
+      const auth = line.auth || line.Auth || [];
+      const path = line.path || line.Path || '';
+      const host = captureHost(line);
+      const source = captureSource(line);
+      const method = line.method || line.Method || '';
+      const time = lineTime(line);
+      const fullPath = (host ? host : '') + path;
+      const shortPath = pathForDisplay(path || lineTitle(line));
+
+      const authHtml = auth.length
+        ? auth.map(a => {
+            const val = a.value || a.Value || '';
+            return '<div class="auth-item"><div class="auth-label">' + esc(a.label || a.Label || '') + '</div>'
+              + '<div class="auth-value" title="' + esc(val) + '">' + esc(truncate(val, 120)) + '</div></div>';
+          }).join('')
+        : '<div class="auth-value">' + esc(lineDetail(line)) + '</div>';
+
+      const pathHtml = '<td class="path-cell col-path"><div class="path-line" title="' + esc(fullPath) + '">'
+        + (method ? '<span class="method-tag">' + esc(method) + '</span>' : '')
+        + '<span class="path-text">' + esc(shortPath) + '</span></div></td>';
+
+      const copyValue = extractCopyValues(line, auth);
+      let row = '<td class="col-time">' + esc(time) + '</td>';
+      if (!selectedSite) {
+        row += '<td class="col-source"><span class="source-tag">' + esc(source || captureSite(line)) + '</span></td>';
+      }
+      row += pathHtml + '<td class="col-auth">' + authHtml + '</td>'
+        + '<td class="col-action"><button class="btn-copy" type="button">复制</button></td>';
+
+      const tr = document.createElement('tr');
+      tr.innerHTML = row;
+      const copyBtn = tr.querySelector('.btn-copy');
+      copyBtn.onclick = () => copyTextToClipboard(copyValue, copyBtn);
+      return tr;
+    }
+
+    function renderCaptureTable() {
+      updateTableHeader();
+      const filtered = selectedSite
+        ? captures.filter(line => captureSite(line) === selectedSite)
+        : captures;
+
+      if (!filtered.length) {
+        const cols = selectedSite ? 4 : 5;
+        captureBody.innerHTML = '<tr class="empty-row"><td colspan="' + cols + '">'
+          + (selectedSite ? '该站点暂无抓取记录' : '暂无抓取记录，图片/JS 等静态请求不会显示')
+          + '</td></tr>';
+        return;
+      }
+
+      captureBody.innerHTML = '';
+      filtered.forEach(line => captureBody.appendChild(buildCaptureRow(line)));
+    }
+
+    function appendCapture(line) {
+      const auth = line.auth || line.Auth || [];
+      if (!auth.length && !lineDetail(line)) return;
+
+      captures.unshift(line);
+      updateSiteList();
+      if (selectedSite && captureSite(line) !== selectedSite) return;
+
+      const empty = captureBody.querySelector('.empty-row');
+      if (empty) empty.remove();
+      captureBody.insertBefore(buildCaptureRow(line), captureBody.firstChild);
+    }
+
+    function extractCopyValues(line, auth) {
+      const list = auth.map(a => a.value || a.Value || '').filter(Boolean);
+      if (list.length) return list.join('\n');
+      const raw = line.rawAuth || line.RawAuth;
+      if (raw && typeof raw === 'object') {
+        return Object.values(raw).filter(Boolean).join('\n');
+      }
+      const detail = lineDetail(line);
+      if (!detail) return '';
+      return detail.split('\n').map(l => {
+        const i = l.indexOf(': ');
+        return i >= 0 ? l.slice(i + 2).trim() : '';
+      }).filter(Boolean).join('\n');
+    }
+
+    async function copyTextToClipboard(text, btn) {
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = '已复制';
+        btn.classList.add('done');
+        setTimeout(() => {
+          btn.textContent = '复制';
+          btn.classList.remove('done');
+        }, 1500);
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        btn.textContent = '已复制';
+        setTimeout(() => { btn.textContent = '复制'; }, 1500);
+      }
+    }
+
+    function truncate(s, n) {
+      return s.length > n ? s.slice(0, n) + '…' : s;
+    }
+
+    function esc(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    async function api(path, opts) {
+      const r = await fetch(path, opts);
+      return r.json();
+    }
+
+    async function refreshStatus() {
+      const s = await api('/api/status');
+      if (s.caInstalled) {
+        caBadge.className = 'badge ok';
+        caBadge.textContent = '✓ CA 证书已安装';
+      } else {
+        caBadge.className = 'badge no';
+        caBadge.textContent = '✗ CA 证书未安装（HTTPS 无法解密）';
+      }
+      setCapturing(s.capturing);
+      if (s.port) portInput.value = s.port;
+      if (s.staleProxy) {
+        proxyAlert.classList.add('show');
+      } else {
+        proxyAlert.classList.remove('show');
+      }
+    }
+
+    $('btnInstall').onclick = async () => {
+      $('btnInstall').disabled = true;
+      const r = await api('/api/install-ca', { method: 'POST' });
+      $('btnInstall').disabled = false;
+      await refreshStatus();
+      alert(r.message + (r.detail ? '\n' + r.detail : ''));
+    };
+
+    $('btnWizard').onclick = () => api('/api/wizard-ca', { method: 'POST' });
+    $('btnOpenCa').onclick = () => api('/api/open-ca');
+
+    btnStart.onclick = async () => {
+      const r = await api('/api/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          port: parseInt(portInput.value, 10) || 8888,
+          hostFilter: hostInput.value.trim(),
+          pathFilter: pathInput.value.trim(),
+          autoProxy: autoProxy.checked
+        })
+      });
+      if (!r.ok) { alert('启动失败: ' + (r.error || '未知错误')); return; }
+      await refreshStatus();
+    };
+
+    btnStop.onclick = async () => {
+      btnStop.disabled = true;
+      const oldText = btnStop.textContent;
+      btnStop.textContent = '停止中…';
+      try {
+        await api('/api/stop', { method: 'POST' });
+        await refreshStatus();
+        setTimeout(refreshStatus, 600);
+      } finally {
+        btnStop.textContent = oldText;
+      }
+    };
+
+    $('btnRestoreProxy').onclick = async () => {
+      const r = await api('/api/restore-proxy', { method: 'POST' });
+      if (!r.ok) {
+        alert('恢复失败: ' + (r.error || '未知错误'));
+        return;
+      }
+      await refreshStatus();
+      alert('系统代理已恢复，请刷新浏览器页面重试');
+    };
+
+    $('btnClearLog').onclick = () => { logBox.innerHTML = ''; };
+    $('btnClearCaptures').onclick = () => {
+      captures.length = 0;
+      selectedSite = '';
+      updateSiteList();
+      renderCaptureTable();
+    };
+
+    updateSiteList();
+    renderCaptureTable();
+
+    const autoClose = new URLSearchParams(location.search).get('managed') === '1'
+      || window.name === 'grabby-ui';
+    if (autoClose && location.search) {
+      history.replaceState({}, '', location.pathname);
+    }
+
+    function tryCloseWindow() {
+      if (!autoClose) return;
+      window.close();
+    }
+
+    // SSE 日志流
+    const es = new EventSource('/api/logs');
+    es.onmessage = e => {
+      try {
+        const line = JSON.parse(e.data);
+        if (lineKind(line) === 'shutdown') {
+          tryCloseWindow();
+          return;
+        }
+        appendLog(line);
+      } catch (_) {}
+    };
+    es.onerror = () => {
+      if (autoClose) setTimeout(tryCloseWindow, 400);
+    };
+
+    refreshStatus();
+    appendLog({ kind: 'info', title: '欢迎使用 Grabby', detail: '请先安装证书，再开始抓包。小程序会提取 Authorization/Token；浏览器订单、个人中心等页面会提取 Cookie。' });
+  </script>
+</body>
+</html>
